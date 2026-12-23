@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import torch
+from shared.utils.gpu import is_gpu
 
 
 BLOCK_SIZE = 64
@@ -12,7 +13,7 @@ SUPPORTED_CUDA_CAPABILITIES = ((8, 6), (8, 9), (9, 0), (10, 0), (12, 0), (12, 1)
 
 
 def validate_runtime(device, dtype):
-    if device.type not in ("cuda", "xpu"):
+    if not is_gpu(device):
         raise RuntimeError("Sol-Attn requires CUDA")
     capability = torch.cuda.get_device_capability(device)
     if capability not in SUPPORTED_CUDA_CAPABILITIES:
@@ -37,7 +38,7 @@ def _validate_inputs(q, k, v, thresh_type, sink_tokens=0, sink_start=None, query
         raise ValueError("Sol-Attn requires T > 0 and head dimension 128")
     if any(tensor.dtype != torch.bfloat16 for tensor in (q, k, v)):
         raise TypeError("q, k, and v must use torch.bfloat16")
-    if q.device.type not in ("cuda", "xpu") or k.device != q.device or v.device != q.device:
+    if not is_gpu(q.device) or k.device != q.device or v.device != q.device:
         raise ValueError("q, k, and v must be on the same CUDA device")
     if any(tensor.stride(-1) != 1 for tensor in (q, k, v)):
         raise ValueError("q, k, and v must have a contiguous head dimension")

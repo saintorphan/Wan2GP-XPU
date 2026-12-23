@@ -5,6 +5,7 @@ import os
 from contextlib import nullcontext
 
 import torch
+from shared.utils.gpu import is_gpu
 from accelerate import init_empty_weights
 
 from mmgp import offload
@@ -502,7 +503,7 @@ class PiDUpsampler:
         return x
 
     def encode_lq_image(self, lq_image):
-        autocast_ctx = torch.autocast(device_type="cuda", dtype=self.dtype) if lq_image.device.type == "cuda" else nullcontext()
+        autocast_ctx = torch.autocast(device_type=lq_image.device.type, dtype=self.dtype) if is_gpu(lq_image.device) else nullcontext()
         with autocast_ctx, checkpoint_modules(module for module in self.vae.modules() if not module._modules):
             lq_image = lq_image.to(dtype=self.dtype)
             if self.backbone == "qwen":
@@ -524,7 +525,7 @@ class PiDUpsampler:
             indices = torch.linspace(0, len(full_t) - 1, int(num_steps) + 1, device=device).round().long()
             full_t = full_t[indices]
 
-        autocast_ctx = torch.autocast(device_type="cuda", dtype=self.dtype) if device.type == "cuda" else nullcontext()
+        autocast_ctx = torch.autocast(device_type=device.type, dtype=self.dtype) if is_gpu(device) else nullcontext()
         with autocast_ctx:
             for step_no, (t_cur, t_next) in enumerate(zip(full_t[:-1], full_t[1:])):
                 if abort_callback is not None and abort_callback():

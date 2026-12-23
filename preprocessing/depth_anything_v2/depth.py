@@ -3,6 +3,7 @@
 # Modifications Copyright (c) 2025-2026 DeepBeepMeep - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 from einops import rearrange
 from PIL import Image
 
@@ -106,7 +107,7 @@ MAX_BATCH = 16
 
 def gpu_dtype(device):
     """The dtype Depth Anything V2 runs in on device: FP16 on a GPU, FP32 on the CPU."""
-    return torch.float16 if torch.device(device).type == "cuda" else torch.float32
+    return torch.float16 if is_gpu(device) else torch.float32
 
 
 def depth_input(image, size):

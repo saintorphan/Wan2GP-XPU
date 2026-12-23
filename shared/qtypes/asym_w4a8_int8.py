@@ -4,6 +4,7 @@ import json
 import os
 
 import torch
+from shared.utils.gpu import is_gpu
 from optimum.quanto import QModuleMixin
 from optimum.quanto.tensor.qtensor import QTensor
 from optimum.quanto.tensor.qtype import qtype as _quanto_qtype, qtypes as _quanto_qtypes
@@ -489,7 +490,7 @@ class AsymW4A8Int8WeightTensor(QTensor):
             device = torch.device(kwargs.pop("device", tensor.device))
             if dtype != tensor.dtype:
                 raise ValueError("The dtype of a W4A8 weight tensor cannot be changed")
-            if tensor.device.type == "cuda" and device.type == "cpu":
+            if is_gpu(tensor.device) and device.type == "cpu":
                 kwargs["non_blocking"] = False
             fields, metadata = tensor.__tensor_flatten__()
             moved = {name: packet(getattr(tensor, name), device=device, **kwargs) for name in fields}

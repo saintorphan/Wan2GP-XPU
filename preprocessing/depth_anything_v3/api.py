@@ -24,6 +24,7 @@ import time
 from typing import Optional, Sequence
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn as nn
 from huggingface_hub import PyTorchModelHubMixin
 from PIL import Image
@@ -129,7 +130,7 @@ class DepthAnything3(nn.Module, PyTorchModelHubMixin):
         model_dtype = next(self.model.parameters()).dtype
         if image.is_floating_point() and model_dtype in (torch.float16, torch.bfloat16):
             image = image.to(dtype=model_dtype)
-        use_autocast = image.device.type == "cuda" and model_dtype == torch.float32
+        use_autocast = is_gpu(image.device) and model_dtype == torch.float32
         with torch.no_grad():
             with torch.autocast(device_type=image.device.type, dtype=torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16, enabled=use_autocast, cache_enabled=False):
                 return self.model(
@@ -386,7 +387,7 @@ class DepthAnything3(nn.Module, PyTorchModelHubMixin):
     ) -> dict[str, torch.Tensor]:
         """Run model forward pass."""
         device = imgs.device
-        need_sync = device.type == "cuda"
+        need_sync = is_gpu(device)
         if need_sync:
             torch.cuda.synchronize(device)
         start_time = time.time()

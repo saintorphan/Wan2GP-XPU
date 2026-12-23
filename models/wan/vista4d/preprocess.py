@@ -11,6 +11,7 @@ import cv2
 import imageio
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 from einops import rearrange
 from PIL import Image
@@ -271,7 +272,7 @@ def _render_point_cloud_video_torch(static_cache, dynamic_cache, target_cam_w2c,
     rendered = []
     alpha_masks = []
     dynamic_masks = []
-    context = torch.autocast(device_type="cuda", enabled=False) if device.type == "cuda" else nullcontext()
+    context = torch.autocast(device_type=device.type, enabled=False) if is_gpu(device) else nullcontext()
     with torch.no_grad(), context:
         for target_idx in range(len(dynamic_cache)):
             if window_radius < 0:

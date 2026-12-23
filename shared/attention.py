@@ -8,6 +8,7 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import torch
+from shared.utils.gpu import is_gpu
 from torch.nn.attention import SDPBackend, sdpa_kernel
 from tqdm import tqdm
 from mmgp import cuda_graphs, offload
@@ -354,7 +355,7 @@ def sageattn3_wrapper(
 
 def _sdpa_requires_math(query, attention_mask):
     # Masked 512-wide attention can return finite but incorrect results on these HIP architectures.
-    if not torch.version.hip or query.device.type not in ("cuda", "xpu") or query.shape[-1] != 512 or attention_mask is None or query.dtype not in (torch.bfloat16, torch.float32):
+    if not torch.version.hip or not is_gpu(query.device) or query.shape[-1] != 512 or attention_mask is None or query.dtype not in (torch.bfloat16, torch.float32):
         return False
     return torch.cuda.get_device_properties(query.device).gcnArchName.split(":", 1)[0] in ("gfx1100", "gfx1151")
 
@@ -528,7 +529,7 @@ def attention_config_shared_state(attention_mode=None, resolver=resolve_attentio
 def _masked_staged(mode, device, dtype, head_dim, scale_v):
     """SageGP and vanilla Sage2 expose the same Sage2 kernel ABI. Its masked core
     tries the accelerated tile kernel before the installed masked Sage2 forward."""
-    if mode == "sdpa" or torch.device(device).type not in ("cuda", "xpu") or torch.version.hip or dtype not in (None, torch.float16, torch.bfloat16):
+    if mode == "sdpa" or not is_gpu(device) or torch.version.hip or dtype not in (None, torch.float16, torch.bfloat16):
         return None
     sage1_width = sage1_core.padded_head_dim(head_dim, device) if sage1_core is not None and sage1_core.masks_supported(device) else None
     if mode != "sage" or sage1_width is None:

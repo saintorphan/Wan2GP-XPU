@@ -127,7 +127,8 @@ class EditOutput:
     def mark_edited(self, device):
         """For a live source, take the next camera sample when the edit is
         ready, overlapping its decode but never queuing edits ahead of it."""
-        if device.type == "cuda":
+        from shared.utils.gpu import is_gpu
+        if is_gpu(device):
             import torch
             self.event = torch.cuda.Event()
             self.event.record()

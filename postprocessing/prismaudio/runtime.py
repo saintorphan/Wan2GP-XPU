@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 from tqdm import tqdm
 
@@ -81,7 +82,7 @@ def _check_abort(abort_callback) -> bool:
 
 
 def _autocast_context(device: torch.device, dtype: torch.dtype):
-    return torch.amp.autocast(device.type, dtype=dtype) if device.type == "cuda" else nullcontext()
+    return torch.amp.autocast(device.type, dtype=dtype) if is_gpu(device) else nullcontext()
 
 
 def _caption_text(prompt: str) -> str:

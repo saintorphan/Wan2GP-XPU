@@ -14,6 +14,7 @@ from typing import Optional
 
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 import torchaudio
 from accelerate import init_empty_weights
 from transformers import AutoFeatureExtractor, AutoTokenizer
@@ -215,7 +216,7 @@ class OmniVoicePipeline:
         waveform_tensor = torch.from_numpy(waveform)
         if int(sample_rate) != 16000:
             waveform_tensor = torchaudio.functional.resample(waveform_tensor, int(sample_rate), 16000)
-        result = whisper_model.transcribe(waveform_tensor.numpy().astype(np.float32), verbose=None, fp16=whisper_device.type == "cuda")
+        result = whisper_model.transcribe(waveform_tensor.numpy().astype(np.float32), verbose=None, fp16=is_gpu(whisper_device))
         transcript = str(result.get("text", "") or "").strip()
         if not transcript:
             raise ValueError("Whisper could not transcribe the OmniVoice reference audio. Provide the transcript manually in the Voice instruction/reference transcript field.")
@@ -324,7 +325,7 @@ class OmniVoicePipeline:
         waveform = segment_audio.detach().to(device="cpu", dtype=torch.float32).flatten()
         if self.sample_rate != 16000:
             waveform = torchaudio.functional.resample(waveform, self.sample_rate, 16000)
-        result = whisper_model.transcribe(waveform.numpy().astype(np.float32), verbose=None, fp16=whisper_device.type == "cuda", word_timestamps=True)
+        result = whisper_model.transcribe(waveform.numpy().astype(np.float32), verbose=None, fp16=is_gpu(whisper_device), word_timestamps=True)
         words = []
         for item in list(result.get("segments", []) or []):
             for word in list(item.get("words", []) or []):

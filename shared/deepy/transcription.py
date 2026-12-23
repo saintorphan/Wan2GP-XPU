@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
+from shared.utils.gpu import is_gpu
 import whisper
 from torch.utils._python_dispatch import TorchDispatchMode
 from mmgp import offload
@@ -129,7 +130,7 @@ def _load_whisper(dims, weights_path, device, alignment_heads, preprocess_sd=Non
 
 def _whisper_on(model, device):
     """Whisper ready to run on `device`: its FP16 weights on CUDA; FP32 on the CPU, converted once instead of at every call."""
-    return model.to(device=device) if device.type == "cuda" else model.to(device=device, dtype=torch.float32)
+    return model.to(device=device) if is_gpu(device) else model.to(device=device, dtype=torch.float32)
 
 
 def _large_v3_state_dict(state_dict):
@@ -267,7 +268,7 @@ def transcribe_media(source_path: str, *, timestamp_type: str | None = None, aud
         raw_result = model.transcribe(
             audio,
             verbose=None,
-            fp16=device.type == "cuda",
+            fp16=is_gpu(device),
             word_timestamps=normalized_timestamp_type == "word",
             language=language,
             condition_on_previous_text=condition_on_previous_text,
@@ -287,7 +288,7 @@ def transcribe_media(source_path: str, *, timestamp_type: str | None = None, aud
         if model is not None:
             del model
         gc.collect()
-        if device.type == "cuda":
+        if is_gpu(device):
             torch.cuda.empty_cache()
 
     segments = list(raw_result.get("segments", []) or [])

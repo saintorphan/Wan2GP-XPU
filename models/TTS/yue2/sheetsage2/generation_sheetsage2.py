@@ -4,6 +4,7 @@ from contextlib import nullcontext
 from pathlib import Path
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 
 FULL_TASK_PROMPTS = ("timestamp", "downbeat_meter", "structure", "key", "chord_full", "melody_full")
 FIELD_TO_INDEX = {"timestamp": 0, "rhythm": 1, "structure": 2, "key": 3, "chord": 4, "melody": 5}
@@ -117,9 +118,9 @@ class PromptGrammarState:
 
 
 def inference_autocast(device, dtype=torch.bfloat16):
-    if device.type != "cuda" or dtype is None:
+    if not is_gpu(device) or dtype is None:
         return nullcontext()
-    return torch.autocast(device_type="cuda", dtype=dtype)
+    return torch.autocast(device_type=device.type, dtype=dtype)
 
 
 def select_cache_batch(cache, indices, batch_size):

@@ -7,6 +7,7 @@ from typing import Optional
 
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 
 from shared.utils.audio_cleaning import mute_isolated_transient_noise, trim_leading_noise_before_speech, trim_leading_transient_noise, trim_trailing_transient_noise
 
@@ -304,7 +305,7 @@ def _load_dramabox_alignment_whisper():
         if isinstance(module, torch.nn.LayerNorm):
             module._lock_dtype = torch.float32
     alignment_whisper._offload_hooks = ["transcribe"]
-    alignment_whisper._model_dtype = torch.float16 if device.type == "cuda" else torch.float32
+    alignment_whisper._model_dtype = torch.float16 if is_gpu(device) else torch.float32
     alignment_whisper.eval().requires_grad_(False)
     return alignment_whisper
 
