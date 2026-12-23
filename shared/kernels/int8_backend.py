@@ -1693,6 +1693,8 @@ def configure(selection, verbose_level=0, *, resolved=None):
     from mmgp import cuda_graphs, offload
     from shared.qtypes import quanto_rows
     offload.register_row_projection(_INT8_ROW_PROJECTION)
+    from . import xpu_int8
+    xpu_int8.register(offload)  # Intel GPUs: asked first
     (offload.register_row_projection if backend == "kitchen" else offload.unregister_row_projection)(_KITCHEN_ROW_PROJECTION)
     (offload.register_row_projection if backend == "wgpkernels" else offload.unregister_row_projection)(_WGP_ROW_PROJECTION)
     cuda_graphs.register_capture_setup(prepare_capture_stream)

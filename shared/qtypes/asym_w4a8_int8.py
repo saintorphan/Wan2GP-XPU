@@ -291,6 +291,8 @@ def _portable_int_mm(a_int8, b_int8):
     rows, k = a_int8.shape
     if a_int8.device.type == "cpu" or (a_int8.device.type == "cuda" and rows > 16 and k % 16 == 0 and b_int8.shape[0] % 16 == 0):
         return torch._int_mm(a_int8, b_int8.t())
+    if a_int8.device.type == "xpu" and rows >= 32:  # Intel GPUs: oneDNN on the XMX units, about 9x the FP32 fallback (shared/kernels/xpu_int8.py)
+        return torch._int_mm(a_int8, b_int8.t())
     return torch.nn.functional.linear(a_int8.to(torch.float32), b_int8.to(torch.float32))
 
 

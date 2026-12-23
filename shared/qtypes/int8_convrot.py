@@ -10,7 +10,7 @@ from mmgp import cuda_graphs
 from optimum.quanto import QModuleMixin
 from optimum.quanto.tensor.qtype import qtype as _quanto_qtype, qtypes as _quanto_qtypes
 from optimum.quanto.tensor.weights.qbytes import WeightQBytesTensor
-from shared.kernels import quanto_int8_inject, int8_backend
+from shared.kernels import quanto_int8_inject, int8_backend, xpu_int8
 
 
 HANDLER_NAME = "int8_convrot"
@@ -500,6 +500,8 @@ class QLinearInt8ConvRot(QModuleMixin, torch.nn.Linear):
         if not torch.compiler.is_compiling() and _is_fake_tensor(input):
             return input.new_empty((*input.shape[:-1], qweight.shape[0]))
         original_input = input
+        if xpu_int8.supported(input, qweight):  # Intel GPUs: the INT8 product on the XMX units
+            return xpu_int8.linear(input, qweight, self.bias, self._convrot_group_size if self.weight_qtype == _QINT8_CONVROT_QTYPE else 0)
         if self.weight_qtype == _QINT8_CONVROT_QTYPE:
             if int8_backend.wgp_enabled() and self._convrot_group_size in (16, 64, 256) and int8_backend._wgp_supports(input, qweight):
                 return int8_backend.wgp_linear(input, qweight, self.bias, group=self._convrot_group_size)
