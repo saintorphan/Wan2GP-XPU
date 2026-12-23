@@ -71,7 +71,10 @@ class VedaAttention(nn.Module):
         self.layer = layer
 
     def forward(self, qkv_list, group):
-        from .sparse_int8 import attend
+        if qkv_list[0].device.type == "xpu":   # Intel GPUs: same contract, SYCL kernel or PyTorch reference (sageattention_xpu.veda)
+            from sageattention_xpu.veda import attend
+        else:
+            from .sparse_int8 import attend
         from . import preprocess
 
         query, key, value = (tensor.squeeze(0) for tensor in qkv_list)
@@ -129,7 +132,8 @@ class VedaPolicy:
         self.enabled = offload.shared_state.get("_attention") == "veda"
         if not self.enabled:
             return
-        if device.type != "cuda" or torch.cuda.get_device_capability(device)[0] < 8 or dtype != torch.bfloat16:
+        xpu = device.type == "xpu"  # Intel GPUs: preprocess runs on Triton's Intel backend, attend on sageattention_xpu.veda
+        if dtype != torch.bfloat16 or not xpu and (device.type != "cuda" or torch.cuda.get_device_capability(device)[0] < 8):
             raise ValueError("H3 Veda requires BF16 on an NVIDIA SM80+ GPU with Triton")
         inverse = payload.get("target_video_inverse_order")
         signature = (payload["layout_signature"], device, id(inverse))
