@@ -154,13 +154,26 @@ def kv_first_staged(staged, tensors, force_attention):
     return owned_query_staged(staged)
 
 
+def _xpu_veda_available():
+    """Intel GPUs: Veda's block-sparse attention on Intel GPUs through sageattention-xpu (its SYCL kernel, or the PyTorch reference)."""
+    from shared.xpu import device_patch
+    if not device_patch.ACTIVE:
+        return False
+    try:
+        import sageattention_xpu.veda  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 # Model-specific attention modes exposed only by per-generation overrides.
 # Keep these out of get_attention_modes() so they never appear in the main
 # application attention configuration.
 ATTENTION_MODE_AVAILABILITY = {
     "veda": {
         "installed": triton_installed,
-        "supported": triton_installed and major >= 8 and not torch.version.hip,
+        # Intel GPUs: the block-sparse product runs on sageattention_xpu.veda (models/minimax_h3/veda/attention.py)
+        "supported": triton_installed and (major >= 8 and not torch.version.hip or _xpu_veda_available()),
     },
     "vsa": {
         "installed": triton_installed,
@@ -341,7 +354,7 @@ def sageattn3_wrapper(
 
 def _sdpa_requires_math(query, attention_mask):
     # Masked 512-wide attention can return finite but incorrect results on these HIP architectures.
-    if not torch.version.hip or query.device.type != "cuda" or query.shape[-1] != 512 or attention_mask is None or query.dtype not in (torch.bfloat16, torch.float32):
+    if not torch.version.hip or query.device.type not in ("cuda", "xpu") or query.shape[-1] != 512 or attention_mask is None or query.dtype not in (torch.bfloat16, torch.float32):
         return False
     return torch.cuda.get_device_properties(query.device).gcnArchName.split(":", 1)[0] in ("gfx1100", "gfx1151")
 
@@ -515,7 +528,7 @@ def attention_config_shared_state(attention_mode=None, resolver=resolve_attentio
 def _masked_staged(mode, device, dtype, head_dim, scale_v):
     """SageGP and vanilla Sage2 expose the same Sage2 kernel ABI. Its masked core
     tries the accelerated tile kernel before the installed masked Sage2 forward."""
-    if mode == "sdpa" or torch.device(device).type != "cuda" or torch.version.hip or dtype not in (None, torch.float16, torch.bfloat16):
+    if mode == "sdpa" or torch.device(device).type not in ("cuda", "xpu") or torch.version.hip or dtype not in (None, torch.float16, torch.bfloat16):
         return None
     sage1_width = sage1_core.padded_head_dim(head_dim, device) if sage1_core is not None and sage1_core.masks_supported(device) else None
     if mode != "sage" or sage1_width is None:

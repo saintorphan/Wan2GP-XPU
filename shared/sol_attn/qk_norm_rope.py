@@ -69,7 +69,7 @@ def rms_norm_rope_(x: torch.Tensor, weight: torch.Tensor, rope: torch.Tensor, ep
     pairs = rope.shape[-2]
     if x.dtype != torch.bfloat16 or weight.dtype != torch.bfloat16 or rope.dtype != torch.bfloat16:
         raise TypeError("fused RMSNorm + RoPE requires bfloat16 tensors")
-    if x.device.type != "cuda" or weight.device != x.device or rope.device != x.device:
+    if x.device.type not in ("cuda", "xpu") or weight.device != x.device or rope.device != x.device:
         raise ValueError("fused RMSNorm + RoPE tensors must share a CUDA device")
     if x.stride(-1) != 1 or weight.ndim != 1 or weight.numel() != head_dim:
         raise ValueError("fused RMSNorm + RoPE requires a contiguous head dimension and one weight per channel")

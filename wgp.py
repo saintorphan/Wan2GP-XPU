@@ -52,6 +52,11 @@ is_mps = sys.platform == 'darwin' and hasattr(torch.backends, 'mps') and torch.b
 if is_mps:
     from shared.mps.device_patch import apply_mps_patch
     apply_mps_patch()
+from shared.xpu.device_patch import is_xpu_build
+is_xpu = not is_mps and is_xpu_build()
+if is_xpu:
+    from shared.xpu.device_patch import apply_xpu_patch
+    apply_xpu_patch()
 from shared.cuda_memory import apply_startup_settings, write_vram_debug_report, write_ram_debug_report, ram_debug_mark, release_ram_cache; apply_startup_settings(sys.argv, "wgp_config.json") # VRAM allocator and CUDA stack reserve, before anything initializes CUDA
 
 import time
@@ -67,6 +72,9 @@ import warnings
 warnings.filterwarnings('ignore', message='Failed to find.*', module='triton')
 warnings.filterwarnings("ignore", message=r"Failed to launch Triton kernels, likely due to missing CUDA toolkit; falling back to a slower .* implementation\.\.\.", category=UserWarning, module=r"whisper\.timing")
 from mmgp import offload, safetensors2, profile_type , quant_router, cuda_graphs, transfer, memory_pressure
+if is_xpu:
+    from shared.xpu.device_patch import patch_mmgp
+    patch_mmgp(offload)
 from optimum.quanto import QModuleMixin
 from mmgp import runtime as mmgp_runtime, read_ahead as mmgp_read_ahead
 try:
@@ -3903,7 +3911,7 @@ compile_choices = [("Disabled", "disabled"), ("CUDA Graph (faster short steps, t
 if args.compile:
     compile="transformer"
     lock_ui_compile = True
-if is_mps: compile = "disabled"
+if is_mps or is_xpu: compile = "disabled"
 boost = server_config.get("boost", 1)
 kernel_policy.configure(server_config.get("kernel_precision", "fast"))  # before the INT8 backend: Auto skips Comfy Kitchen with Preserve Precision
 kernel_policy.configure_sage2_first_step_precise(server_config.get("sage2_first_step_precise", kernel_policy.SAGE2_FIRST_STEP_PRECISE_DEFAULT))
@@ -4446,7 +4454,7 @@ def compute_profile(override_profile, output_type="video", main=False):
 
 
 def compute_compile(override_compile, default_compile):
-    return "disabled" if is_mps else _graph_compile(override_compile) or default_compile
+    return "disabled" if is_mps or is_xpu else _graph_compile(override_compile) or default_compile  # Intel GPUs: no CUDA graphs, no Triton compilation
 
 def compute_quantization(overrides):
     return overrides.get("transformer_quantization") or transformer_quantization, overrides.get("text_encoder_quantization") or text_encoder_quantization
@@ -4528,7 +4536,7 @@ def init_pipe(pipe, kwargs, profile, output_type="video", extension=None):
         kwargs["asyncTransfers"] = False
     elif profile == 3.5:
         kwargs["pinnedMemory"] = False
-    if is_mps:
+    if is_mps or is_xpu:
         kwargs["pinnedMemory"] = False
         kwargs["asyncTransfers"] = False
 
@@ -8259,7 +8267,7 @@ def generate_media(
             offload.sync_models_loras(trans_lora, trans2_lora)
     elif len(loras_selected) > 0:
         kept_loras = None  # recorded again once the load completes: a load interrupted by an abort leaves partial adapters, unloaded at the end of the task
-        pinnedLora = not is_mps and loaded_profile !=5  # and transformer_loras_filenames == None False # # #
+        pinnedLora = not (is_mps or is_xpu) and loaded_profile !=5  # and transformer_loras_filenames == None False # # #
         preprocess_target = trans_lora if trans_lora is not None else trans
         split_linear_modules_map = getattr(preprocess_target, "split_linear_modules_map", None)
         offload.load_loras_into_model(

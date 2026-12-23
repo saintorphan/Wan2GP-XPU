@@ -7,7 +7,7 @@ import torch.nn.functional as F
 
 @lru_cache(None)
 def native(device):
-    if device.type != "cuda" or not torch.cuda.is_available():
+    if device.type not in ("cuda", "xpu") or not torch.cuda.is_available():
         return None
     try:
         from sparsegp import native as kernels, sparge_cuda  # compiled-kernel wheel (1.1+)
@@ -24,7 +24,7 @@ def native(device):
 
 @lru_cache(None)
 def triton_available(device):
-    if device.type != "cuda" or not torch.cuda.is_available():
+    if device.type not in ("cuda", "xpu") or not torch.cuda.is_available():
         return False
     try:
         import triton

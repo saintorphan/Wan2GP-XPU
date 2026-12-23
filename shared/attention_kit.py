@@ -156,7 +156,7 @@ def chunking_needed(device, extra_bytes, kind):
         return chunker in ("on", "extreme")
     needed = _needed.get(kind)
     if needed is None:
-        needed = _needed[kind] = device.type == "cuda" and extra_bytes > _auto_room(device)
+        needed = _needed[kind] = device.type in ("cuda", "xpu") and extra_bytes > _auto_room(device)
     return needed
 
 
@@ -192,7 +192,7 @@ def plan_extreme(owner, device, dtype, rows, hidden, heads, kv_heads, head_dim, 
     owner: a module of the model (its MMGP manager); projections: the q / k / v linears, out_proj the output projection (None: the
     attention's output is kept whole in 16 bits, read with another stream: Flux's single blocks)."""
     global _extreme_plan, EXTREME_LOW_VRAM, EXTREME_GROUP_HEADS, EXTREME_LORA_PRODUCTS
-    if chunker not in ("auto", "extreme") or rows < MIN_SPLIT_TOKENS or device.type != "cuda" or kv_heads < 2:
+    if chunker not in ("auto", "extreme") or rows < MIN_SPLIT_TOKENS or device.type not in ("cuda", "xpu") or kv_heads < 2:
         yield
         return
     saved = EXTREME_LOW_VRAM, EXTREME_GROUP_HEADS, EXTREME_LORA_PRODUCTS
@@ -380,7 +380,7 @@ class _Room:
 
 def _room_begin(device, kind):
     """The call's measurement: (device, memory allocated but the weights at its start, [shape, sizes] once chosen, capturing, kind), None without the allocator."""
-    if not FIT_ROOM or device.type != "cuda" or allocator.active != "vmm":
+    if not FIT_ROOM or device.type not in ("cuda", "xpu") or allocator.active != "vmm":
         return None
     capturing = cuda_graphs.capturing()
     if not capturing:
@@ -1759,7 +1759,7 @@ def _joint_qkv_attention(streams, heads, head_dim, norm_rope, kv_heads=None, nor
     token_capable = (norm_rows and norm_spans_heads and batch_packed and attention_fn is None and kv_prefix is None and sinks is None
                      and kv_window is None and not callable(attention_mask) and not extra and not shared_kv and norm_v is None and (len(lengths) == 1 or _cross)
                      and TOKEN_QK_POLICY != "none" and all(prepared is not None and offload.linear_input_rows(prepared, 0, 1) is not None for prepared in linear_inputs))
-    if groups > 1 and WAVE_SPLIT and attention_fn is None and not callable(attention_mask) and device.type == "cuda":  # the launch probe, asked only where the heads are split
+    if groups > 1 and WAVE_SPLIT and attention_fn is None and not callable(attention_mask) and device.type in ("cuda", "xpu"):  # the launch probe, asked only where the heads are split
         model = launch_waves(device, head_dim, force_attention, attention_mask is not None)
         group_ms = _group_ms(projections, linear_inputs, lengths, batch, head_dim, device, shared_kv) if model is not None else None
         if model is not None:
