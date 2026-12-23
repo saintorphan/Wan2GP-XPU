@@ -18,6 +18,7 @@ that runs everywhere but only beats cuDNN on RTX 50) stay with the kernel that m
 them, built on `capability()`.
 """
 import functools
+import os
 import torch
 from tqdm import tqdm
 from mmgp import cuda_graphs
@@ -46,6 +47,8 @@ def device_supported(device, dtype, *, capability_floor=None, hip=False):
     """Whether a WanGP kernel computing in dtype runs on device: NVIDIA GPUs from the dtype's floor, or from the kernel's own
     `capability_floor` when it states one (its arithmetic, e.g. a BF16 kernel reading bits on Turing); HIP devices only when the
     operation admits them."""
+    if device.type == "xpu":  # Intel GPUs: WanGP's elementwise Triton kernels, opt-in while they are being measured (WANGP_XPU_TRITON=1)
+        return os.environ.get("WANGP_XPU_TRITON", "0") == "1"
     if device.type != "cuda":
         return False
     found = capability(device.index)

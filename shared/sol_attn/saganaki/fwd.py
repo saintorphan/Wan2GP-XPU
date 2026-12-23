@@ -83,7 +83,7 @@ def _validate(q, k, v, kv_splits, thresh_type):
         raise ValueError("Sol-Attn requires T > 0 and head dimension 128")
     if any(x.dtype != torch.bfloat16 for x in (q, k, v)):
         raise TypeError("q, k, and v must use torch.bfloat16")
-    if q.device.type != "cuda" or k.device != q.device or v.device != q.device:
+    if q.device.type not in ("cuda", "xpu") or k.device != q.device or v.device != q.device:
         raise ValueError("q, k, and v must be on the same CUDA device")
     if not all(_tma_compatible(x) for x in (q, k, v)):
         raise ValueError("q, k, and v must be contiguous or TMA-compatible BTHD tensors")
