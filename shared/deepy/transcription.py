@@ -13,6 +13,7 @@ from typing import Any
 import torch
 import whisper
 from torch.utils._python_dispatch import TorchDispatchMode
+from shared.utils.gpu import is_gpu
 from mmgp import offload
 
 from shared.deepy import video_tools as deepy_video_tools
@@ -226,7 +227,7 @@ def transcribe_media(source_path: str, *, timestamp_type: str | None = None, aud
         if skip_silence and not has_voice(audio):
             print(f"[{label}] No voice in the recording.", flush=True)
             return {"text": "", "language": "", "segment_count": 0, **({"audio_16k": audio} if include_audio else {})}
-        on_cpu = prepared_model and device.type != "cuda"
+        on_cpu = prepared_model and not is_gpu(device)
         with contextlib.nullcontext(cpu_ready(prepared_model.pop())) if on_cpu else transcriber(model_name, device, check_cancelled, gen) as model:
             check_cancelled()
             # Check at encoder/decoder boundaries, including each decoded token.
@@ -234,7 +235,7 @@ def transcribe_media(source_path: str, *, timestamp_type: str | None = None, aud
                 cancellation_hooks.append(module.register_forward_pre_hook(lambda module, inputs: check_cancelled()))
             loaded = time.perf_counter()
             print(f"[{label}] Loaded on {model.device}; transcribing...", flush=True)
-            whisper_options = {} if streaming else dict(verbose=None, fp16=device.type == "cuda", word_timestamps=normalized_timestamp_type == "word", condition_on_previous_text=condition_on_previous_text)
+            whisper_options = {} if streaming else dict(verbose=None, fp16=is_gpu(device), word_timestamps=normalized_timestamp_type == "word", condition_on_previous_text=condition_on_previous_text)
             try:
                 raw_result = model.transcribe(audio, language=language, **whisper_options)
             finally:
@@ -250,7 +251,7 @@ def transcribe_media(source_path: str, *, timestamp_type: str | None = None, aud
                 temporary_path.unlink(missing_ok=True)
             except Exception:
                 pass
-        if device.type != "cuda":
+        if not is_gpu(device):
             model = None
             gc.collect()
 

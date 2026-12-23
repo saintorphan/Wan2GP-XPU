@@ -11,6 +11,7 @@ import math
 from contextlib import nullcontext
 
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 from torch import nn
 
@@ -31,7 +32,7 @@ EXACT_ATTENTION = "sdpa"  # the scene cube and every point follow VGGT: INT8 q/k
 
 def autocast(device, dtype):
     """Upstream's CUDA autocast; on the CPU (reference checks with FP32 weights) the modules run in their own dtype."""
-    return torch.autocast(device.type, dtype=dtype) if device.type == "cuda" else nullcontext()
+    return torch.autocast(device.type, dtype=dtype) if is_gpu(device) else nullcontext()
 
 
 def rope_table(height, width, periods, prefix):

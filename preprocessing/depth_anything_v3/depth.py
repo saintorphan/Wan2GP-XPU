@@ -2,6 +2,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 from PIL import Image
 
@@ -18,7 +19,7 @@ def resolve_da3_chunk_size(chunk_size=-1, device=None):
     if not torch.cuda.is_available():
         return 33
     device = torch.device("cuda" if device is None else device)
-    if device.type != "cuda":
+    if not is_gpu(device):
         return 33
     device_index = torch.cuda.current_device() if device.index is None else device.index
     vram_gb = torch.cuda.get_device_properties(device_index).total_memory / 1_000_000_000

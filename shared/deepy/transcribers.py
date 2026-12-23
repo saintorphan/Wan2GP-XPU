@@ -15,6 +15,7 @@ from shared.deepy.assets import NEMOTRON_ASR, TRANSCRIBER_REGISTRY_NAMES
 from shared.deepy.transcription import cpu_ready, load_transcriber
 from shared.utils import offload_registry
 from shared.utils.default_device import keep_default_device
+from shared.utils.gpu import is_gpu
 
 _transcribers = {}  # name -> SharedTranscriber
 _building = threading.Lock()
@@ -117,8 +118,8 @@ def shared_transcriber(name, check_cancelled=lambda: None, gen=None):
 
 @contextlib.contextmanager
 def transcriber(name, device=None, check_cancelled=lambda: None, gen=None):
-    """The model `name` for one use: the shared one, in VRAM and for its caller alone meanwhile, or without CUDA one in FP32 made for this use."""
-    if torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu")).type != "cuda":
+    """The model `name` for one use: the shared one, in VRAM and for its caller alone meanwhile, or without a GPU one in FP32 made for this use."""
+    if not is_gpu(device or ("cuda" if torch.cuda.is_available() else "cpu")):
         yield cpu_ready(load_transcriber(name, torch.device("cpu"), check_cancelled, gen))
         return
     while True:

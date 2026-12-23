@@ -22,6 +22,7 @@ import torch.nn.functional as F
 from mmgp.runtime import free_vram
 from postprocessing.obssplat.core import check_abort, progress
 from postprocessing.obssplat.core.models.clip_model import CORE_SCALE, ClipModel
+from shared.utils.gpu import is_gpu
 
 DEFAULT_TILE = 448
 AUTO_TILE_CANDIDATES = (448, 384, 320, 256, 192, 128)
@@ -48,7 +49,7 @@ def auto_tile_size(
     cards or shared ComfyUI sessions so frames do not OOM.
     """
     dev = torch.device(device)
-    if dev.type != "cuda":
+    if not is_gpu(dev):
         return DEFAULT_TILE
     if free_bytes is None:
         free_bytes = free_vram()
@@ -132,7 +133,7 @@ def _tile_group_plan(
 ) -> tuple[int, torch.device]:
     """Choose per-group output frame count and stitching device (GPU, or CPU RAM for 4K/8K)."""
     frame_bytes = max(1, 3 * h * scale * w * scale * 4)
-    if device.type != "cuda":
+    if not is_gpu(device):
         return max(1, int(max_group_bytes // frame_bytes)), device
     eff_budget = min(max_group_bytes, max(128 << 20, free_vram() // 8))
     # Very large frames (e.g. 8K FP32 ~380 MiB/frame) or low-VRAM sessions stitch in CPU RAM.

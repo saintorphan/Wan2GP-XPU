@@ -26,6 +26,7 @@ from mmgp.expert_compute import ExpertFormat
 from shared.utils.checkpoint_quantization import format_of, gpu_arch, shard_format
 from .int8_convrot import _decode_json_tensor, _rotate_activation
 from . import convrot_experts
+from shared.utils.gpu import is_gpu
 
 HANDLER_NAME = "w4a4_convrot"
 HANDLER_PRIORITY = 3
@@ -520,7 +521,7 @@ class W4A4Weight(QTensor):
         if packet in (torch.ops.aten.detach, torch.ops.aten.clone, torch.ops.aten._to_copy, torch.ops.aten.to):
             w = args[0]
             dtype = kwargs.pop("dtype", w.dtype)
-            if w.device.type == "cuda" and torch.device(kwargs.get("device", w.device)).type == "cpu":
+            if is_gpu(w.device) and torch.device(kwargs.get("device", w.device)).type == "cpu":
                 kwargs["non_blocking"] = False
             return cls(packet(w._data, **kwargs), packet(w._scales, **kwargs), dtype)
         a, kw = pytree.tree_map_only(cls, lambda x: x.dequantize(), (args, kwargs))

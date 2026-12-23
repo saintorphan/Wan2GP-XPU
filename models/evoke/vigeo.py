@@ -10,6 +10,7 @@ confidence and camera heads are not built. The trunk and decoder run under FP16 
 import math
 
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn as nn
 import torch.nn.functional as F
 
@@ -303,10 +304,10 @@ class ViGeo(nn.Module):
         patch_h, patch_w = height // PATCH, width // PATCH
         x = ((frames - self.image_mean) / self.image_std).unsqueeze(0)
         pos = self._positions(count, patch_h, patch_w, frames.device)
-        with torch.autocast(device_type=frames.device.type, dtype=torch.float16, enabled=frames.device.type == "cuda"):
+        with torch.autocast(device_type=frames.device.type, dtype=torch.float16, enabled=is_gpu(frames.device)):
             hidden = self.pretrained(x, pos, caches, budget)
             hidden = self.decoder(hidden[:, :, EXTRA_TOKENS:], pos)
-        with torch.autocast(device_type=frames.device.type, dtype=torch.float32, enabled=frames.device.type == "cuda"):
+        with torch.autocast(device_type=frames.device.type, dtype=torch.float32, enabled=is_gpu(frames.device)):
             logits = self.point_head(hidden.float(), patch_h, patch_w)
         return logits[:, 2].float().clamp(-10, 10).exp()
 

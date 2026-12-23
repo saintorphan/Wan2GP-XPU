@@ -26,7 +26,9 @@ ROCm) that sees an Intel GPU. On NVIDIA, AMD and Apple machines none of this cod
   graphs, the VMM allocator, mapped RAM, NVML and the CUDA-only libraries stay off and portable Triton paths are chosen.
 - INT8 linear layers (Quanto INT8, INT8 ConvRot, the INT8 part of W4A8) run on the XMX units through oneDNN
   (`torch._int_mm`): `shared/kernels/xpu_int8.py`. The attention projections share one quantization of their input.
-- Attention paths that check for `device.type == "cuda"` also accept `"xpu"`; Triton runs on its Intel backend.
+- "GPU or CPU?" questions go through `shared/utils/gpu.py`'s `is_gpu()`, true for `"cuda"` and `"xpu"`: the attention
+  paths, autocast, FP16 choices, synchronisation. Code that needs NVIDIA itself (its CUDA kernels, CUDA graphs, a compute
+  capability) keeps testing `device.type == "cuda"`, so it stays off on Intel. Triton runs on its Intel backend.
 - mmgp: no host-memory registration on XPU, so pinned memory and asynchronous transfers are off (as on Apple), and the
   transfer-speed probe measures pageable copies (`pinned.PROBE_NEEDS_LOCK`).
 

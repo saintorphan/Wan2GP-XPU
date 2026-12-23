@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Optional
 
 import numpy as np
+
+from shared.utils.gpu import is_gpu
 import torch
 import torchaudio
 from accelerate import init_empty_weights
@@ -185,7 +187,7 @@ class OmniVoicePipeline:
         from shared.deepy.assets import whisper_model_name
         from shared.deepy.transcribers import transcriber
         with transcriber(whisper_model_name()) as model:
-            return model.transcribe(samples.astype(np.float32), verbose=None, fp16=model.device.type == "cuda", **options)
+            return model.transcribe(samples.astype(np.float32), verbose=None, fp16=is_gpu(model.device), **options)
 
     def _auto_transcribe_reference_audio(self, ref_audio, ref_wav: np.ndarray, sample_rate: int) -> str:
         signature = _transcription_cache_key(ref_audio)

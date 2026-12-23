@@ -20,6 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+from shared.utils.gpu import is_gpu
 from mmgp import offload
 from shared.utils import offload_registry
 from shared.utils.media_control import controlled_model_loading, loading_callback, checkpoint_modules
@@ -91,7 +92,7 @@ def _raft_model(device: torch.device):
         weights = torch.load(fl.locate_file("flow/raft-things.pth"), map_location="cpu", weights_only=True)
         model.load_state_dict({name.removeprefix("module."): value for name, value in weights.items()})
         model.eval()
-        if device.type == "cuda":
+        if is_gpu(device):
             _offload_guide_model("DLSS Motion Vectors", model)
         _RAFT_MODELS[key] = model
     return _RAFT_MODELS[key]
@@ -128,7 +129,7 @@ def _depth_model(device: torch.device):
 
             filename = f"depth/depth_anything_v2_{variant}.pth"
             annotator = DepthV2Annotator({"PRETRAINED_MODEL": fl.locate_file(filename), "MODEL_VARIANT": variant}, device=torch.device("cpu"), dtype=gpu_dtype(device))
-        if device.type == "cuda":
+        if is_gpu(device):
             _offload_guide_model(f"DLSS Depth ({variant})", annotator.model)
         _DEPTH_MODELS[key] = annotator
     return _DEPTH_MODELS[key]

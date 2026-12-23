@@ -5,6 +5,7 @@ import re
 import time
 
 import torch
+from shared.utils.gpu import is_gpu
 
 from .io_sheetsage2 import atomic_write_text
 from .audio_sheetsage2 import SAMPLE_RATE, load_audio, slice_audio
@@ -89,7 +90,7 @@ class Transcriber:
         duration = len(audio) / SAMPLE_RATE
         window_length = float(self.model.hparams.input_audio_length)
         plan = sliding_window_plan(duration, window_length, overlap_seconds, lookahead_seconds)
-        if self.device.type == "cuda":
+        if is_gpu(self.device):
             torch.cuda.reset_peak_memory_stats(self.device)
         stitched, records, warnings = [], [], []
         for index, window in enumerate(plan):
@@ -167,11 +168,11 @@ class Transcriber:
         result = dict(
             audio=Path(audio_path).name if isinstance(audio_path, (str, Path)) else "audio",
             duration_seconds=duration, prompts=list(prompts), preset=preset, melody_only=melody_only,
-            dtype="bf16" if self.dtype and self.device.type == "cuda" else "fp32",
+            dtype="bf16" if self.dtype and is_gpu(self.device) else "fp32",
             window_seconds=window_length, overlap_seconds=overlap_seconds, lookahead_seconds=lookahead_seconds,
             windows=[dict(r, tokens=len(r["tokens"])) for r in records],
             elapsed_seconds=time.monotonic() - started, warnings=warnings,
-            peak_gpu_mib=torch.cuda.max_memory_allocated(self.device) / 1024**2 if self.device.type == "cuda" else 0,
+            peak_gpu_mib=torch.cuda.max_memory_allocated(self.device) / 1024**2 if is_gpu(self.device) else 0,
             **exported,
         )
         if output_dir is not None:

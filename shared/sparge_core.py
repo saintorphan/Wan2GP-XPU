@@ -2,6 +2,7 @@
 from functools import lru_cache
 
 import torch
+from shared.utils.gpu import is_gpu
 
 from . import sparse_kernels as kernels
 
@@ -11,7 +12,7 @@ BUNDLED = "bundled Triton Sparse Attention"
 
 @lru_cache(None)
 def _legacy(device, head_dim):
-    if device.type not in ("cuda", "xpu") or torch.version.hip:
+    if not is_gpu(device) or torch.version.hip:
         return None
     try:
         from . import spas_sage_attn_core as legacy
@@ -24,7 +25,7 @@ def _legacy(device, head_dim):
 
 @lru_cache(None)
 def staged_settings(device, head_dim, mode="sparge", block_size=(128, 64)):
-    if head_dim not in (64, 128) or device.type not in ("cuda", "xpu"):
+    if head_dim not in (64, 128) or not is_gpu(device):
         return None
     if mode != "sparge_triton":
         native = kernels.native(device)

@@ -1,5 +1,6 @@
 import time
 import torch
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 import cv2
 from PIL import Image, ImageDraw, ImageOps
@@ -133,7 +134,7 @@ class BaseSegmenter:
 
         self.device = torch.device(device)
         # SAM_checkpoint = None
-        self.torch_dtype = torch.float16 if self.device.type == "cuda" else torch.float32
+        self.torch_dtype = torch.float16 if is_gpu(self.device) else torch.float32
         from accelerate import init_empty_weights
 
         # self.model = sam_model_registry[model_type](checkpoint=SAM_checkpoint)
@@ -181,7 +182,7 @@ class BaseSegmenter:
         assert self.embedded, 'prediction is called before set_image (feature embedding).'
         assert mode in ['point', 'mask', 'both'], 'mode must be point, mask, or both'
         
-        with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=self.device.type == "cuda"):
+        with torch.autocast(device_type=self.device.type, dtype=torch.float16, enabled=is_gpu(self.device)):
             if mode == 'point':
                 masks, scores, logits = self.predictor.predict(point_coords=prompts['point_coords'], 
                                     point_labels=prompts['point_labels'], 
