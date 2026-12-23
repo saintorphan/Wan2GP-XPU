@@ -28,6 +28,7 @@ import numpy
 import torch
 
 PAGE = 4096
+PROBE_NEEDS_LOCK = True # the transfer-speed probe fails when RAM cannot be locked (False: it measures pageable copies, on GPUs without host registration such as Intel's)
 LOCKS_RAM = True # pinned tensors live in normal RAM locked in place once filled (cudaHostRegister, about 1 ms per 256 MB), instead of
                  # pinned memory allocated by the CUDA driver (cudaHostAlloc, used if False: tens of ms per 256 MB, or seconds per GB)
 total_bytes = 0 # every byte locked by a Registration

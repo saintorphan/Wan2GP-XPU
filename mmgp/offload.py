@@ -1330,7 +1330,7 @@ def _pcie_probe():
         source, owner = pinned.block(32 << 20) # locked whatever the budget: unlocked once measured
         if owner is not None:
             owner.registration = pinned.lock(owner.base, source.data_ptr(), source.numel(), "probe")
-            if owner.registration is None:
+            if owner.registration is None and pinned.PROBE_NEEDS_LOCK:
                 raise RuntimeError("Unable to lock 32 MB of RAM to measure the transfer speed to the GPU")
         target = torch.empty_like(source, device="cuda")
         start, end, best = torch.cuda.Event(enable_timing=True), torch.cuda.Event(enable_timing=True), None
