@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import torch
 from mmgp import runtime
 from shared.utils.phase_progress import check_abort
+from shared.utils.gpu import is_gpu
 import torch.nn.functional as F
 from torch import Tensor
 
@@ -128,7 +129,7 @@ def _view_support(fit: Tensor, directions: Tensor, radial: Tensor, depth_z: Tens
 
 
 def _storage_device(device: torch.device, view_count: int, view_size: int) -> torch.device:
-    if device.type != "cuda":
+    if not is_gpu(device):
         return device
     needed = view_count * view_size**2 * (3 * 2 + 4 + 1)
     free = runtime.free_vram()

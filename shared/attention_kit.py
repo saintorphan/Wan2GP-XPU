@@ -202,7 +202,7 @@ def _auto_room(device, owner=None, *, planned=False):
 
 def activation_room(device, kind, owner=None):
     """Room for temporary activations at the first call. Off leaves the input whole."""
-    if chunker == "off" or device.type != "cuda":
+    if chunker == "off" or not is_gpu(device):
         return float("inf")
     key = device, kind
     if key not in _activation_rooms:
@@ -2198,7 +2198,7 @@ def _attention_tiles(tokens, heads, kv_heads, dim, hidden, dtype, staged, room, 
         return AttentionTiles(min(tokens, 128), (1,) * kv_heads, min(tokens, 128))
     _, cap, qrows, rows = min(candidates)
     sizes = tuple(min(cap, kv_heads - start) for start in range(0, kv_heads, cap))
-    if kv_heads % cap and WAVE_SPLIT and device is not None and device.type == "cuda":
+    if kv_heads % cap and WAVE_SPLIT and device is not None and is_gpu(device):
         model = launch_waves(device, dim, None, False)
         if model is not None:
             programs = ratio * -(-qrows // model.rows)

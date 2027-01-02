@@ -11,6 +11,7 @@ import torch.nn.functional as F
 
 from mmgp import runtime
 from shared.utils.phase_progress import check_abort
+from shared.utils.gpu import is_gpu
 from .solver import LeastSquares, lsmr
 from .views import Rig, Views, erp_directions, pixel_centers, ErpWarp
 
@@ -68,7 +69,7 @@ def accumulate(views: Views, width: int, height: int, with_normals: bool) -> Obs
 
 
 def views_that_fit(count: int, width: int, height: int, device: torch.device) -> int:
-    if device.type != "cuda": return count
+    if not is_gpu(device): return count
     # Keep the working set bounded even on an otherwise empty high-memory card.
     budget = min(runtime.free_vram() // 2, 1536 << 20)
     return max(MIN_VIEW_CHUNK, min(count, budget // (width * height * VIEW_BYTES_PER_PIXEL)))
