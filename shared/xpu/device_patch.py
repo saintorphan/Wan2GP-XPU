@@ -105,6 +105,9 @@ def apply_xpu_patch():
     cuda.manual_seed = lambda seed: xpu.manual_seed(int(seed))
     cuda.manual_seed_all = lambda seed: xpu.manual_seed_all(int(seed))
     cuda.Stream, cuda.Event = xpu.Stream, xpu.Event
+    if not hasattr(xpu.Stream, "cuda_stream"):
+        # mmgp tells streams apart by their handle (runtime._BlockQueue, WanGP 24): an Intel stream's is its SYCL queue
+        xpu.Stream.cuda_stream = property(lambda self: self.sycl_queue)
     cuda.current_stream = lambda device=None: xpu.current_stream()
     cuda.default_stream = lambda device=None: xpu.current_stream()
     cuda.stream = xpu.stream
